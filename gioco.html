@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Unisci la parola alla figura — L'Alfabeto Italiano</title>
+  <meta name="theme-color" content="#0f766e" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icone/icona-192.png" type="image/png" />
+  <link rel="stylesheet" href="stile.css" />
+</head>
+<body>
+  <div class="wrap">
+    <header class="panel">
+      <div class="app-header">
+        <div>
+          <p class="eyebrow">Gioco · Leggi e abbina</p>
+          <h1>UNISCI LA PAROLA ALLA FIGURA</h1>
+          <p class="lead">Porta ogni parola sulla sua figura.</p>
+        </div>
+        <a class="btn" href="index.html">← Torna alle schede</a>
+      </div>
+    </header>
+
+    <p class="sr-status" id="status" role="status" aria-live="polite" style="position:absolute;left:-9999px"></p>
+
+    <!-- Scelta del gioco -->
+    <section class="panel" id="setup" style="margin-top:24px" aria-labelledby="h-setup">
+      <h2 id="h-setup">Con quali parole vuoi giocare?</h2>
+      <div class="game-choices" id="choices">
+        <p class="loading">Caricamento delle parole…</p>
+      </div>
+
+      <div style="margin-top:22px">
+        <div class="option-row" role="group" aria-label="Quante figure">
+          <span class="speed-label">Quante figure:</span>
+          <span id="pairsButtons" class="option-row" style="margin:0"></span>
+        </div>
+        <div class="option-row" role="group" aria-label="Aiuto con la voce">
+          <span class="speed-label">Aiuto voce:</span>
+          <button type="button" class="btn option-btn" id="helpOffBtn" aria-pressed="true">No</button>
+          <button type="button" class="btn option-btn" id="helpOnBtn" aria-pressed="false">Sì, leggi le parole quando le tocco</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Partita -->
+    <section id="game" hidden style="margin-top:24px" aria-labelledby="gameTitle">
+      <div class="panel">
+        <div class="game-bar">
+          <div>
+            <h2 id="gameTitle"></h2>
+            <p class="game-progress" id="progress"></p>
+          </div>
+          <div class="section-tools">
+            <button type="button" class="btn" id="restartBtn">↻ Ricomincia</button>
+            <button type="button" class="btn" id="changeBtn">Cambia gioco</button>
+          </div>
+        </div>
+        <p class="game-hint">Trascina ogni parola sulla figura giusta. Oppure tocca la parola e poi la figura.</p>
+      </div>
+
+      <div class="targets" id="targets"></div>
+      <div class="bank" id="bank" aria-label="Parole da abbinare"></div>
+    </section>
+
+    <!-- Fine partita -->
+    <section class="panel win" id="win" hidden style="margin-top:24px" aria-live="polite">
+      <div class="win-emoji" aria-hidden="true">🎉</div>
+      <h2>Bravissimo!</h2>
+      <p class="lead" id="winText"></p>
+      <div class="row">
+        <button type="button" class="btn btn-primary" id="againBtn">Gioca ancora</button>
+        <button type="button" class="btn" id="otherBtn">Scegli altre parole</button>
+      </div>
+    </section>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="comune.js"></script>
+  <script>
+  (function () {
+    'use strict';
+
+    const A = window.Alfabeto;
+    const OPTIONS_KEY = 'alfabeto_gioco_opzioni_v1';
+    const ACCENTS = ['#f59e0b', '#f97316', '#0284c7', '#059669', '#4f46e5', '#0f766e'];
+    const PAIR_CHOICES = [3, 4, 5, 6];
+    const ALL = '__tutte__';
+
+    const $ = (id) => document.getElementById(id);
+    const state = {
+      eligible: [],          // parole visibili e con foto
+      pairs: 4,
+      voiceHelp: false,
+      section: null,
+      items: [],
+      matched: 0,
+      selected: null,        // parola scelta con "tocca e tocca"
+      drag: null,
+      suppressClickUntil: 0
+    };
+
+    /* ---------- Utilità ---------- */
+
+    function shuffle(list) {
+      const a = list.slice();
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function announce(text) { $('status').textContent = text; }
+
+    // Immagine di riserva neutra: nel gioco non deve mostrare la parola (sarebbe la soluzione).
+    function neutralSvg() {
+      const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600">' +
+        '<rect width="800" height="600" fill="#f1f5f9"/>' +
+        '<circle cx="400" cy="300" r="120" fill="#ffffff" stroke="#cbd5e1" stroke-width="6"/>' +
+        '<text x="400" y="345" text-anchor="middle" font-family="Arial, sans-serif" font-size="130" font-weight="800" fill="#94a3b8">?</text></svg>';
+      return 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg);
+    }
+
+    function loadOptions() {
+      try {
+        const o = JSON.parse(localStorage.getItem(OPTIONS_KEY) || '{}') || {};
+        if (PAIR_CHOICES.includes(o.pairs)) state.pairs = o.pairs;
+        state.voiceHelp = o.voiceHelp === true;
+      } catch (e) { /* valori predefiniti */ }
+    }
+    function saveOptions() {
+      try { localStorage.setItem(OPTIONS_KEY, JSON.stringify({ pairs: state.pairs, voiceHelp: state.voiceHelp })); }
+      catch (e) { /* non indispensabile */ }
+    }
+
+    /* ---------- Scelta del gioco ---------- */
+
+    function uniqueByWord(cards) {
+      const seen = new Set();
+      return cards.filter(c => (seen.has(c.parola) ? false : (seen.add(c.parola), true)));
+    }
+
+    function renderOptions() {
+      const box = $('pairsButtons');
+      box.innerHTML = '';
+      PAIR_CHOICES.forEach(n => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'btn option-btn';
+        b.textContent = String(n);
+        b.setAttribute('aria-pressed', String(state.pairs === n));
+        b.addEventListener('click', () => { state.pairs = n; saveOptions(); renderOptions(); });
+        box.appendChild(b);
+      });
+      $('helpOffBtn').setAttribute('aria-pressed', String(!state.voiceHelp));
+      $('helpOnBtn').setAttribute('aria-pressed', String(state.voiceHelp));
+    }
+
+    function renderChoices() {
+      const box = $('choices');
+      box.innerHTML = '';
+      const groups = A.groupSections(state.eligible)
+        .map(g => ({ nome: g.nome, schede: uniqueByWord(g.schede) }))
+        .filter(g => g.schede.length >= 2);
+
+      if (!groups.length) {
+        box.innerHTML = '<p class="msg msg-warning">Per giocare servono almeno 2 parole con la foto nella stessa sezione. ' +
+          'Aggiungile dalla pagina educatore.</p>';
+        return;
+      }
+
+      const addChoice = (key, title, words, i) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'choice-btn';
+        b.style.setProperty('--card-accent', ACCENTS[i % ACCENTS.length]);
+        const t = document.createElement('strong');
+        t.textContent = title;
+        const s = document.createElement('span');
+        s.textContent = words.length + ' parole: ' + words.slice(0, 4).map(c => c.parola).join(', ') + (words.length > 4 ? '…' : '');
+        b.append(t, s);
+        b.addEventListener('click', () => startRound(key));
+        box.appendChild(b);
+      };
+
+      groups.forEach((g, i) => addChoice(g.nome, g.nome, g.schede, i));
+      if (groups.length > 1) addChoice(ALL, 'TUTTE LE PAROLE', uniqueByWord(state.eligible), groups.length);
+    }
+
+    function showView(name) {
+      $('setup').hidden = name !== 'setup';
+      $('game').hidden = name !== 'game';
+      $('win').hidden = name !== 'win';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    /* ---------- Partita ---------- */
+
+    function poolFor(section) {
+      const cards = section === ALL ? state.eligible : state.eligible.filter(c => c.sezione === section);
+      return uniqueByWord(cards);
+    }
+
+    function startRound(section) {
+      state.section = section;
+      const pool = poolFor(section);
+      if (pool.length < 2) { showView('setup'); return; }
+      state.items = shuffle(pool).slice(0, Math.min(state.pairs, pool.length));
+      state.matched = 0;
+      state.selected = null;
+      try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) { /* ignora */ }
+
+      $('gameTitle').textContent = section === ALL ? 'TUTTE LE PAROLE' : section;
+
+      // Figure
+      const targets = $('targets');
+      targets.innerHTML = '';
+      const fallback = neutralSvg();
+      shuffle(state.items).forEach((item, i) => {
+        const t = document.createElement('button');
+        t.type = 'button';
+        t.className = 'target';
+        t.dataset.word = item.parola;
+        t.setAttribute('aria-label', 'Figura ' + (i + 1) + ', da abbinare');
+        const photo = document.createElement('span');
+        photo.className = 'card-photo';
+        const img = document.createElement('img');
+        img.alt = '';
+        img.draggable = false;
+        img.src = A.imageUrl(item.immagine) || fallback;
+        img.addEventListener('error', () => { img.src = fallback; }, { once: true });
+        photo.appendChild(img);
+        const slot = document.createElement('span');
+        slot.className = 'target-slot';
+        slot.textContent = '?';
+        t.append(photo, slot);
+        t.addEventListener('click', () => onTargetClick(t));
+        targets.appendChild(t);
+      });
+
+      // Parole (in ordine diverso dalle figure)
+      const bank = $('bank');
+      bank.innerHTML = '';
+      shuffle(state.items).forEach(item => {
+        const c = document.createElement('button');
+        c.type = 'button';
+        c.className = 'chip';
+        c.dataset.word = item.parola;
+        c.textContent = item.parola;
+        c.setAttribute('aria-pressed', 'false');
+        c.addEventListener('pointerdown', onPointerDown);
+        c.addEventListener('click', () => {
+          if (Date.now() < state.suppressClickUntil) return;
+          toggleSelect(c);
+        });
+        bank.appendChild(c);
+      });
+
+      updateProgress();
+      showView('game');
+      announce('Nuova partita: ' + state.items.length + ' figure da abbinare.');
+    }
+
+    function updateProgress() {
+      $('progress').textContent = 'Trovate ' + state.matched + ' su ' + state.items.length;
+    }
+
+    function toggleSelect(chip) {
+      if (state.selected === chip) { clearSelection(); return; }
+      clearSelection();
+      state.selected = chip;
+      chip.classList.add('is-selected');
+      chip.setAttribute('aria-pressed', 'true');
+      document.querySelectorAll('.target:not(.is-done)').forEach(t => t.classList.add('can-drop'));
+      if (state.voiceHelp) A.speak(chip.dataset.word);
+      announce('Hai scelto ' + chip.dataset.word + '. Ora tocca la figura giusta.');
+    }
+
+    function clearSelection() {
+      if (state.selected) {
+        state.selected.classList.remove('is-selected');
+        state.selected.setAttribute('aria-pressed', 'false');
+      }
+      state.selected = null;
+      document.querySelectorAll('.target.can-drop').forEach(t => t.classList.remove('can-drop'));
+    }
+
+    function onTargetClick(target) {
+      if (target.classList.contains('is-done')) { A.speak(target.dataset.word); return; }
+      if (!state.selected) {
+        announce('Prima scegli una parola, poi tocca la figura.');
+        return;
+      }
+      tryMatch(state.selected, target);
+    }
+
+    function restartAnimation(el, cls) {
+      el.classList.remove(cls);
+      void el.offsetWidth; // riavvia l'animazione
+      el.classList.add(cls);
+      setTimeout(() => el.classList.remove(cls), 450);
+    }
+
+    function tryMatch(chip, target) {
+      clearSelection();
+      if (!chip || !target || target.classList.contains('is-done')) return;
+
+      if (chip.dataset.word === target.dataset.word) {
+        const word = chip.dataset.word;
+        target.classList.add('is-done');
+        target.querySelector('.target-slot').textContent = word;
+        target.setAttribute('aria-label', 'Figura: ' + word + ', abbinata');
+        chip.remove();
+        state.matched++;
+        updateProgress();
+        A.speak(word);
+        announce('Giusto! ' + word + '.');
+        if (state.matched === state.items.length) setTimeout(showWin, 1100);
+        else {
+          const next = $('bank').querySelector('.chip');
+          if (next && document.activeElement === document.body) next.focus();
+        }
+      } else {
+        restartAnimation(chip, 'is-wrong');
+        restartAnimation(target, 'is-wrong');
+        announce('Non è questa. Riprova!');
+      }
+    }
+
+    function showWin() {
+      $('winText').textContent = 'Hai unito tutte le ' + state.items.length + ' parole alle loro figure.';
+      showView('win');
+      A.speak('Bravissimo!');
+      $('againBtn').focus();
+    }
+
+    /* ---------- Trascinamento (mouse e dito) ---------- */
+
+    function onPointerDown(e) {
+      if (e.button !== undefined && e.button !== 0) return;
+      const chip = e.currentTarget;
+      state.drag = { chip, id: e.pointerId, x: e.clientX, y: e.clientY, ghost: null, over: null };
+      try { chip.setPointerCapture(e.pointerId); } catch (err) { /* ignora */ }
+      chip.addEventListener('pointermove', onPointerMove);
+      chip.addEventListener('pointerup', onPointerUp);
+      chip.addEventListener('pointercancel', onPointerCancel);
+    }
+
+    function targetAt(x, y) {
+      const el = document.elementFromPoint(x, y);
+      const t = el && el.closest ? el.closest('.target') : null;
+      return t && !t.classList.contains('is-done') ? t : null;
+    }
+
+    function onPointerMove(e) {
+      const d = state.drag;
+      if (!d || e.pointerId !== d.id) return;
+      if (!d.ghost) {
+        if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 8) return;
+        clearSelection();
+        d.ghost = d.chip.cloneNode(true);
+        d.ghost.classList.add('chip-ghost');
+        d.ghost.removeAttribute('id');
+        d.ghost.setAttribute('aria-hidden', 'true');
+        document.body.appendChild(d.ghost);
+        d.chip.classList.add('is-dragging');
+        if (state.voiceHelp) A.speak(d.chip.dataset.word);
+      }
+      d.ghost.style.left = e.clientX + 'px';
+      d.ghost.style.top = e.clientY + 'px';
+      const over = targetAt(e.clientX, e.clientY);
+      if (over !== d.over) {
+        if (d.over) d.over.classList.remove('is-hover');
+        if (over) over.classList.add('is-hover');
+        d.over = over;
+      }
+      e.preventDefault();
+    }
+
+    function endDrag() {
+      const d = state.drag;
+      if (!d) return;
+      d.chip.removeEventListener('pointermove', onPointerMove);
+      d.chip.removeEventListener('pointerup', onPointerUp);
+      d.chip.removeEventListener('pointercancel', onPointerCancel);
+      if (d.ghost) d.ghost.remove();
+      if (d.over) d.over.classList.remove('is-hover');
+      d.chip.classList.remove('is-dragging');
+      state.drag = null;
+    }
+
+    function onPointerUp(e) {
+      const d = state.drag;
+      if (!d || e.pointerId !== d.id) return;
+      const dragged = !!d.ghost;
+      const target = dragged ? targetAt(e.clientX, e.clientY) : null;
+      const chip = d.chip;
+      endDrag();
+      if (dragged) {
+        state.suppressClickUntil = Date.now() + 400; // il rilascio non deve contare anche come "tocco"
+        if (target) tryMatch(chip, target);
+      }
+    }
+
+    function onPointerCancel() { endDrag(); }
+
+    /* ---------- Avvio ---------- */
+
+    async function init() {
+      loadOptions();
+      renderOptions();
+
+      $('helpOffBtn').addEventListener('click', () => { state.voiceHelp = false; saveOptions(); renderOptions(); });
+      $('helpOnBtn').addEventListener('click', () => { state.voiceHelp = true; saveOptions(); renderOptions(); });
+      $('restartBtn').addEventListener('click', () => startRound(state.section));
+      $('changeBtn').addEventListener('click', () => showView('setup'));
+      $('againBtn').addEventListener('click', () => startRound(state.section));
+      $('otherBtn').addEventListener('click', () => showView('setup'));
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape') clearSelection(); });
+
+      // Le voci del browser arrivano in ritardo: chiederle subito le prepara.
+      try { window.speechSynthesis && window.speechSynthesis.getVoices(); } catch (e) { /* ignora */ }
+
+      let result;
+      try { result = await A.loadCards(); } catch (e) { result = { cards: [] }; }
+      state.eligible = result.cards.filter(c => c.attiva && c.immagine);
+      renderChoices();
+    }
+
+    init();
+  })();
+  </script>
+</body>
+</html>

@@ -57,6 +57,16 @@
         <p class="msg" id="connMsg" role="status" aria-live="polite" hidden></p>
       </section>
 
+      <!-- Impostazioni dell'app -->
+      <section class="panel" id="settingsPanel" hidden aria-labelledby="h-settings">
+        <h2 id="h-settings">Impostazioni dell'app del ragazzo</h2>
+        <div class="option-row" role="group" aria-label="Pulsante Gioca" style="margin-top:12px">
+          <span>Pulsante <strong>🎯 Gioca</strong>:</span>
+          <button type="button" class="btn option-btn" id="gameShowBtn" aria-pressed="true">Visibile</button>
+          <button type="button" class="btn option-btn" id="gameHideBtn" aria-pressed="false">Nascosto</button>
+        </div>
+      </section>
+
       <!-- Sezioni e schede -->
       <main id="sectionsBox" class="stack" style="margin-top:0" aria-live="off"></main>
 
@@ -145,6 +155,7 @@
     const A = window.Alfabeto;
     const SETTINGS_KEY = 'alfabeto_educatore_github_v1';
     const CSV_PATH = 'parole.csv';
+    const SETTINGS_PATH = 'impostazioni.json';
     const IMG_DIR = 'img';
     const MAX_SIDE = 800;
     const ACCENTS = ['#f59e0b', '#f97316', '#0284c7', '#059669', '#4f46e5', '#0f766e'];
@@ -156,6 +167,8 @@
       connEditing: false,
       rows: [],        // { sezione, sillaba, parola, immagine, attiva }
       csvSha: null,    // versione di parole.csv su GitHub (null = non ancora creato)
+      app: Object.assign({}, A.DEFAULT_SETTINGS), // impostazioni.json
+      appSha: null,
       images: [],      // { name, sha }
       pending: [],     // sezioni nuove ancora senza parole (salvate con la prima parola)
       busy: false,
@@ -357,9 +370,48 @@
       }
     }
 
+    async function fetchAppSettings() {
+      try {
+        const file = await gh(contentsPath(SETTINGS_PATH) + refQuery());
+        state.appSha = file.sha;
+        let data = {};
+        try { data = JSON.parse(b64ToText(file.content)) || {}; } catch (e) { data = {}; }
+        state.app = Object.assign({}, A.DEFAULT_SETTINGS, data);
+      } catch (e) {
+        if (e.status === 404) { state.appSha = null; state.app = Object.assign({}, A.DEFAULT_SETTINGS); return; }
+        throw e;
+      }
+    }
+
+    function setGameVisible(visible) {
+      if (state.app.mostraGioco === visible) return;
+      const next = Object.assign({}, state.app, { mostraGioco: visible });
+      run(visible ? 'Mostro il pulsante Gioca' : 'Nascondo il pulsante Gioca', async () => {
+        try {
+          const res = await putFile(SETTINGS_PATH, textToB64(JSON.stringify(next, null, 2) + '\n'), state.appSha,
+            visible ? 'Pulsante Gioca visibile' : 'Pulsante Gioca nascosto');
+          state.appSha = res && res.content ? res.content.sha : state.appSha;
+          state.app = next;
+        } catch (e) {
+          if (e.status === 409 || e.status === 422) {
+            await fetchAppSettings();
+            throw new Error('Le impostazioni erano state modificate altrove: le ho ricaricate. Riprova.');
+          }
+          throw e;
+        }
+      }, visible ? 'Il pulsante Gioca ora è visibile.' : 'Il pulsante Gioca ora è nascosto.');
+    }
+
+    function renderSettings() {
+      $('settingsPanel').hidden = !state.loaded;
+      const show = state.app.mostraGioco !== false;
+      $('gameShowBtn').setAttribute('aria-pressed', String(show));
+      $('gameHideBtn').setAttribute('aria-pressed', String(!show));
+    }
+
     async function loadAll() {
       await gh('');
-      await Promise.all([fetchRows(), fetchImages()]);
+      await Promise.all([fetchRows(), fetchImages(), fetchAppSettings()]);
       state.loaded = true;
       prunePending();
     }
@@ -934,6 +986,7 @@
 
     function renderAll() {
       renderConn();
+      renderSettings();
       renderSections();
       renderThumbs();
     }
@@ -978,6 +1031,8 @@
       $('connForm').addEventListener('submit', connect);
       $('connForgetBtn').addEventListener('click', forgetToken);
       $('connForgetCompactBtn').addEventListener('click', forgetToken);
+      $('gameShowBtn').addEventListener('click', () => setGameVisible(true));
+      $('gameHideBtn').addEventListener('click', () => setGameVisible(false));
       $('connEditBtn').addEventListener('click', () => { state.connEditing = true; renderConn(); $('tokenInput').focus(); });
 
       // Finestra parola

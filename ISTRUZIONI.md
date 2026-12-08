@@ -5,7 +5,9 @@
 | File | A cosa serve |
 |---|---|
 | `index.html` | L'app del ragazzo: solo le schede, niente pannelli di modifica |
+| `gioco.html` | Il gioco "Unisci la parola alla figura" (si apre dal pulsante 🎯 nell'app) |
 | `educatore.html` | La tua pagina: aggiungi, nascondi, riordini ed elimini parole e foto |
+| `impostazioni.json` | Si crea da solo quando cambi un'impostazione nella pagina educatore |
 | `parole.csv` | L'elenco delle parole (lo modifica la pagina educatore, non serve toccarlo) |
 | `img/` | La cartella delle foto |
 | `config.js`, `comune.js`, `stile.css`, `manifest.webmanifest`, `icone/` | Parti tecniche |
@@ -66,6 +68,19 @@ La pagina mostra le sezioni e le schede come le vede il ragazzo.
 - **Foto nel progetto** (in fondo): elenca le foto rimaste inutilizzate, che puoi eliminare.
 
 Ogni modifica arriva al ragazzo **entro 1–2 minuti**. Ogni operazione resta nello storico di GitHub (scheda *Commits*), quindi un errore si può sempre recuperare.
+
+## Il gioco "Unisci la parola alla figura"
+
+Dall'app, il pulsante **🎯 Gioca** apre il gioco.
+
+1. Il ragazzo sceglie una sezione, oppure **TUTTE LE PAROLE** per il ripasso.
+2. Trascina ogni parola sulla sua figura con il mouse o con il dito. In alternativa può toccare la parola e poi la figura.
+3. Se la risposta è giusta, la voce pronuncia la parola. Se è sbagliata, la parola torna al suo posto.
+
+- **Quante figure (3–6)**: per iniziare meglio 3.
+- **Aiuto voce**: se è attivo, la voce legge la parola quando il ragazzo la tocca.
+- **Mostrare o nascondere il gioco**: nella pagina educatore, riquadro **Impostazioni dell'app del ragazzo**, il pulsante 🎯 Gioca si mette su *Visibile* o *Nascosto*. Il cambiamento arriva entro 1–2 minuti.
+- **Parole escluse**: nel gioco compaiono solo le parole visibili **con foto**. Le sezioni con meno di 2 parole con foto non compaiono.
 
 ## Se qualcosa non va
 - **La voce ha un accento straniero**: sul PC manca una voce italiana. Usa Chrome o Edge con internet attivo.

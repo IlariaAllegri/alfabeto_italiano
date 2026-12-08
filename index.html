@@ -30,10 +30,13 @@
           <button type="button" class="btn speed-btn" id="speedSlowBtn" aria-pressed="true">Lento</button>
           <button type="button" class="btn speed-btn" id="speedNormalBtn" aria-pressed="false">Normale</button>
         </div>
+        <div class="speed-group">
+        <a class="btn btn-primary" href="gioco.html" id="gameLink" hidden>🎯 Gioca: unisci parole e figure</a>
         <button type="button" class="btn" id="stopAudioBtn">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
           Ferma audio
         </button>
+        </div>
       </div>
 
       <p class="msg msg-warning notice" id="voiceNotice" hidden></p>
@@ -285,6 +288,10 @@
         // Le voci arrivano in ritardo: si controlla dopo qualche istante, senza bloccare nulla.
         setTimeout(checkVoiceAvailability, 2000);
       }
+
+      A.loadAppSettings().then(settings => {
+        document.getElementById('gameLink').hidden = settings.mostraGioco === false;
+      });
 
       let result;
       try {

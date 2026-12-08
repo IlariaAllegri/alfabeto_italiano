@@ -189,6 +189,31 @@
     return { cards: rowsToCards(parseCsv(DEFAULT_CSV)), source: 'default' };
   }
 
+  const SETTINGS_CACHE_KEY = 'alfabeto_impostazioni_cache_v1';
+  const DEFAULT_SETTINGS = { mostraGioco: true };
+
+  /**
+   * Impostazioni dell'app (impostazioni.json, gestito dalla pagina educatore).
+   * Se il file non esiste ancora valgono quelle predefinite; senza connessione si usa l'ultima copia salvata.
+   */
+  async function loadAppSettings() {
+    try {
+      const res = await fetch('impostazioni.json?v=' + Date.now(), { cache: 'no-store' });
+      if (res.status === 404) return Object.assign({}, DEFAULT_SETTINGS);
+      if (res.ok) {
+        const data = await res.json();
+        const merged = Object.assign({}, DEFAULT_SETTINGS, data && typeof data === 'object' ? data : {});
+        try { localStorage.setItem(SETTINGS_CACHE_KEY, JSON.stringify(merged)); } catch (e) { /* facoltativo */ }
+        return merged;
+      }
+    } catch (e) { /* passa alla copia salvata */ }
+    try {
+      const cached = JSON.parse(localStorage.getItem(SETTINGS_CACHE_KEY) || 'null');
+      if (cached && typeof cached === 'object') return Object.assign({}, DEFAULT_SETTINGS, cached);
+    } catch (e) { /* valori predefiniti */ }
+    return Object.assign({}, DEFAULT_SETTINGS);
+  }
+
   /** Schede → testo CSV (formato di parole.csv). */
   function serializeCsv(cards) {
     const esc = (v) => {
@@ -213,7 +238,24 @@
     return base ? base + (ext === undefined ? '.jpg' : ext) : '';
   }
 
+  /** Pronuncia una parola in italiano (minuscolo: evita la lettura lettera per lettera). */
+  function speak(text, rate) {
+    if (!('speechSynthesis' in window) || !text) return;
+    try {
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(String(text).toLocaleLowerCase('it-IT'));
+      u.lang = 'it-IT';
+      const voices = window.speechSynthesis.getVoices() || [];
+      const it = voices.filter(v => v.lang && v.lang.toLowerCase().replace('_', '-').startsWith('it'));
+      const voice = it.find(v => /natural|online/i.test(v.name) && /it-it/i.test(v.lang.replace('_', '-'))) ||
+        it.find(v => /google/i.test(v.name)) || it[0];
+      if (voice) u.voice = voice;
+      u.rate = rate || 0.9;
+      window.speechSynthesis.speak(u);
+    } catch (e) { /* nessuna voce disponibile */ }
+  }
+
   window.Alfabeto = {
-    CFG, parseCsv, rowsToCards, serializeCsv, imageUrl, isLocalImageName, groupSections, fallbackSvg, loadCards, slugify
+    CFG, DEFAULT_SETTINGS, parseCsv, rowsToCards, serializeCsv, speak, loadAppSettings, imageUrl, isLocalImageName, groupSections, fallbackSvg, loadCards, slugify
   };
 })();
