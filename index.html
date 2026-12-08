@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>L'Alfabeto Italiano — Vocali e Sillabe</title>
+  <meta name="theme-color" content="#0f766e" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icone/icona-192.png" type="image/png" />
+  <link rel="stylesheet" href="stile.css" />
+</head>
+<body>
+  <div class="wrap">
+    <header class="panel">
+      <div class="app-header">
+        <div>
+          <p class="eyebrow">Italiano · Ascolto e associazione visiva</p>
+          <h1>L'ALFABETO ITALIANO</h1>
+          <p class="lead">Clicca su una figura per ascoltare la parola.</p>
+        </div>
+        <div class="status" id="statusBanner" role="status" aria-live="polite">
+          <span class="status-dot" id="statusDot" aria-hidden="true"></span>
+          <span id="statusText">Caricamento delle parole…</span>
+        </div>
+      </div>
+
+      <div class="controls">
+        <div class="speed-group" role="group" aria-label="Velocità della voce">
+          <span class="speed-label">Velocità:</span>
+          <button type="button" class="btn speed-btn" id="speedSlowBtn" aria-pressed="true">Lento</button>
+          <button type="button" class="btn speed-btn" id="speedNormalBtn" aria-pressed="false">Normale</button>
+        </div>
+        <button type="button" class="btn" id="stopAudioBtn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+          Ferma audio
+        </button>
+      </div>
+
+      <p class="msg msg-warning notice" id="voiceNotice" hidden></p>
+    </header>
+
+    <main class="sections" id="sections" aria-busy="true">
+      <p class="loading">Caricamento delle parole…</p>
+    </main>
+
+    <footer class="app-footer" id="footerNote">Sintesi vocale in italiano (it-IT).</footer>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="comune.js"></script>
+  <script>
+  (function () {
+    'use strict';
+
+    const A = window.Alfabeto;
+    const ACCENTS = ['#f59e0b', '#f97316', '#0284c7', '#059669', '#4f46e5', '#0f766e'];
+    const RATES = { slow: 0.82, normal: 1.0 };
+
+    const state = {
+      speed: 'slow',
+      activeCardId: null,
+      voice: null,
+      voicesChecked: false,
+      utterance: null // riferimento tenuto vivo: evita che Chrome perda l'evento di fine
+    };
+
+    const el = {
+      sections: document.getElementById('sections'),
+      statusText: document.getElementById('statusText'),
+      statusDot: document.getElementById('statusDot'),
+      speedSlow: document.getElementById('speedSlowBtn'),
+      speedNormal: document.getElementById('speedNormalBtn'),
+      stop: document.getElementById('stopAudioBtn'),
+      voiceNotice: document.getElementById('voiceNotice'),
+      footer: document.getElementById('footerNote')
+    };
+
+    const hasSpeech = 'speechSynthesis' in window && typeof window.SpeechSynthesisUtterance === 'function';
+
+    /* ---------- Stato e controlli ---------- */
+
+    function setStatus(message, mode) {
+      el.statusText.textContent = message;
+      el.statusDot.className = 'status-dot' + (mode === 'speaking' ? ' speaking' : mode === 'warning' ? ' warning' : '');
+    }
+
+    function setSpeed(speed) {
+      state.speed = speed;
+      el.speedSlow.setAttribute('aria-pressed', String(speed === 'slow'));
+      el.speedNormal.setAttribute('aria-pressed', String(speed === 'normal'));
+      setStatus('Velocità: ' + (speed === 'slow' ? 'Lento' : 'Normale'), 'idle');
+    }
+
+    function highlight(cardId) {
+      clearHighlight();
+      state.activeCardId = cardId;
+      const card = document.getElementById(cardId);
+      if (card) card.classList.add('is-active');
+    }
+
+    function clearHighlight() {
+      if (!state.activeCardId) return;
+      const card = document.getElementById(state.activeCardId);
+      if (card) card.classList.remove('is-active');
+      state.activeCardId = null;
+    }
+
+    /* ---------- Voce italiana ---------- */
+
+    function findItalianVoice() {
+      try {
+        const voices = window.speechSynthesis.getVoices() || [];
+        const it = voices.filter(v => v.lang && v.lang.toLowerCase().replace('_', '-').startsWith('it'));
+        if (!it.length) return null;
+        // Preferenza: voci naturali/online (Edge "Online (Natural)", Chrome "Google"), poi it-IT, poi qualsiasi italiana.
+        return it.find(v => /natural|online/i.test(v.name) && /it-it/i.test(v.lang)) ||
+               it.find(v => /google/i.test(v.name)) ||
+               it.find(v => /it-it/i.test(v.lang.replace('_', '-'))) ||
+               it[0];
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function refreshVoice() {
+      state.voice = findItalianVoice();
+      if (state.voice) el.voiceNotice.hidden = true;
+    }
+
+    function checkVoiceAvailability() {
+      if (state.voicesChecked) return;
+      state.voicesChecked = true;
+      refreshVoice();
+      if (!state.voice) {
+        el.voiceNotice.textContent =
+          'Su questo computer non è stata trovata una voce italiana: la pronuncia potrebbe avere un accento straniero. ' +
+          'Consigliato: usare Google Chrome o Microsoft Edge con la connessione a internet attiva.';
+        el.voiceNotice.hidden = false;
+      }
+    }
+
+    function stopSpeech(showMessage) {
+      try { if (hasSpeech) window.speechSynthesis.cancel(); } catch (e) { /* nessun motore vocale */ }
+      clearHighlight();
+      if (showMessage) setStatus('Audio fermato. Pronta per l’ascolto', 'idle');
+    }
+
+    function speak(card) {
+      if (!hasSpeech) {
+        setStatus('Questo browser non può leggere ad alta voce. Usa Chrome o Edge.', 'warning');
+        return;
+      }
+      if (!state.voice) refreshVoice();
+
+      const wasBusy = window.speechSynthesis.speaking || window.speechSynthesis.pending;
+      try { window.speechSynthesis.cancel(); } catch (e) { /* ignora */ }
+
+      // Testo in minuscolo: alcune voci leggono le parole tutte maiuscole lettera per lettera (es. "A-P-E").
+      const text = card.parola.toLocaleLowerCase('it-IT');
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'it-IT';
+      if (state.voice) u.voice = state.voice;
+      u.rate = RATES[state.speed];
+      u.pitch = 1;
+      u.volume = 1;
+
+      u.onstart = () => { highlight(card.id); setStatus('In ascolto: ' + card.parola, 'speaking'); };
+      u.onend = () => {
+        if (state.utterance !== u) return;
+        clearHighlight();
+        setStatus('Ascoltato: ' + card.parola, 'idle');
+      };
+      u.onerror = (event) => {
+        if (state.utterance !== u) return;
+        clearHighlight();
+        if (event && (event.error === 'interrupted' || event.error === 'canceled')) return;
+        setStatus('Impossibile riprodurre l’audio. Controlla il volume e la sintesi vocale del computer.', 'warning');
+      };
+
+      state.utterance = u;
+      highlight(card.id);
+      setStatus('In ascolto: ' + card.parola, 'speaking');
+
+      // Chrome a volte ignora una frase pronunciata subito dopo cancel(): piccola pausa solo se stava già parlando.
+      const start = () => {
+        try { window.speechSynthesis.speak(u); }
+        catch (e) { clearHighlight(); setStatus('Errore durante l’avvio della voce.', 'warning'); }
+      };
+      if (wasBusy) setTimeout(start, 80); else start();
+    }
+
+    /* ---------- Schede ---------- */
+
+    function createCard(card, index) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'card';
+      btn.id = card.id;
+      btn.style.setProperty('--card-accent', ACCENTS[index % ACCENTS.length]);
+      btn.setAttribute('aria-label', 'Ascolta ' + card.parola);
+
+      const unit = document.createElement('span');
+      unit.className = 'card-unit';
+      unit.textContent = card.sillaba;
+
+      const photo = document.createElement('span');
+      photo.className = 'card-photo';
+      const img = document.createElement('img');
+      const fallback = A.fallbackSvg(card.sillaba, card.parola);
+      img.alt = card.parola;
+      img.loading = 'lazy';
+      img.decoding = 'async';
+      img.src = A.imageUrl(card.immagine) || fallback;
+      img.addEventListener('error', () => { img.src = fallback; }, { once: true });
+      photo.appendChild(img);
+
+      const word = document.createElement('span');
+      word.className = 'card-word';
+      word.innerHTML =
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+        '<path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>';
+      const wordText = document.createElement('span');
+      wordText.textContent = card.parola;
+      word.appendChild(wordText);
+
+      btn.append(unit, photo, word);
+      btn.addEventListener('click', () => speak(card));
+      return btn;
+    }
+
+    function render(cards) {
+      el.sections.innerHTML = '';
+      const active = cards.filter(c => c.attiva);
+
+      if (!active.length) {
+        el.sections.innerHTML = '<p class="loading">Non ci sono ancora parole da mostrare.</p>';
+        return;
+      }
+
+      A.groupSections(active).forEach((section, sIndex) => {
+        const sec = document.createElement('section');
+        const headingId = 'sezione-' + sIndex;
+        sec.setAttribute('aria-labelledby', headingId);
+
+        const head = document.createElement('div');
+        head.className = 'section-head';
+        const h2 = document.createElement('h2');
+        h2.id = headingId;
+        h2.textContent = section.nome;
+        const meta = document.createElement('span');
+        meta.className = 'section-meta';
+        meta.textContent = Array.from(new Set(section.schede.map(c => c.sillaba))).join(' · ');
+        head.append(h2, meta);
+
+        const grid = document.createElement('div');
+        grid.className = 'grid';
+        section.schede.forEach((card, i) => grid.appendChild(createCard(card, i)));
+
+        sec.append(head, grid);
+        el.sections.appendChild(sec);
+      });
+    }
+
+    const SOURCE_NOTES = {
+      file: 'Elenco parole aggiornato.',
+      cache: 'Senza connessione: è mostrato l’ultimo elenco salvato.',
+      default: 'Elenco parole predefinito.'
+    };
+
+    /* ---------- Avvio ---------- */
+
+    async function init() {
+      el.speedSlow.addEventListener('click', () => setSpeed('slow'));
+      el.speedNormal.addEventListener('click', () => setSpeed('normal'));
+      el.stop.addEventListener('click', () => stopSpeech(true));
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape') stopSpeech(true); });
+
+      if (hasSpeech) {
+        refreshVoice();
+        if (typeof window.speechSynthesis.addEventListener === 'function') {
+          window.speechSynthesis.addEventListener('voiceschanged', refreshVoice);
+        } else {
+          window.speechSynthesis.onvoiceschanged = refreshVoice;
+        }
+        // Le voci arrivano in ritardo: si controlla dopo qualche istante, senza bloccare nulla.
+        setTimeout(checkVoiceAvailability, 2000);
+      }
+
+      let result;
+      try {
+        result = await A.loadCards();
+      } catch (e) {
+        result = { cards: [], source: 'default' };
+      }
+      render(result.cards);
+      el.sections.setAttribute('aria-busy', 'false');
+      el.footer.textContent = 'Sintesi vocale in italiano (it-IT) · ' + (SOURCE_NOTES[result.source] || '');
+
+      if (!hasSpeech) {
+        setStatus('Questo browser non può leggere ad alta voce. Usa Chrome o Edge.', 'warning');
+      } else {
+        setStatus('Pronta per l’ascolto', 'idle');
+      }
+    }
+
+    init();
+  })();
+  </script>
+</body>
+</html>

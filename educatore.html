@@ -1,0 +1,1028 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Area educatore — L'Alfabeto Italiano</title>
+  <link rel="icon" href="icone/icona-192.png" type="image/png" />
+  <link rel="stylesheet" href="stile.css" />
+</head>
+<body>
+  <div class="wrap">
+    <header class="panel">
+      <p class="eyebrow">Area educatore</p>
+      <h1>Gestione parole e foto</h1>
+      <p class="lead">Qui vedi l'app come la vede il ragazzo. Clicca una scheda per modificarla. Ogni modifica gli arriva entro 1–2 minuti.</p>
+      <div class="row">
+        <a class="btn" href="index.html" target="_blank" rel="noopener">Apri l'app del ragazzo</a>
+      </div>
+    </header>
+
+    <p class="msg busy-bar" id="globalMsg" role="status" aria-live="polite" hidden></p>
+
+    <div class="stack">
+      <!-- Collegamento -->
+      <section class="panel" aria-labelledby="h-conn">
+        <div class="conn-compact" id="connCompact" hidden>
+          <span class="conn-ok" id="connCompactText"></span>
+          <div class="section-tools">
+            <button type="button" class="btn btn-small" id="connEditBtn">Modifica collegamento</button>
+            <button type="button" class="btn btn-small" id="connForgetCompactBtn">Dimentica il codice</button>
+          </div>
+        </div>
+
+        <div id="connFull">
+          <h2 id="h-conn">Collegamento a GitHub</h2>
+          <p class="hint">Da fare una volta sola su questo computer. Il codice di accesso resta salvato solo in questo browser.</p>
+          <form id="connForm" class="form-grid" autocomplete="off">
+            <label class="field">Utente GitHub
+              <input type="text" id="ownerInput" placeholder="es. mario-rossi" required />
+            </label>
+            <label class="field">Nome del progetto
+              <input type="text" id="repoInput" placeholder="es. alfabeto-italiano" required />
+            </label>
+            <label class="field"><span>Ramo <small>(di solito main)</small></span>
+              <input type="text" id="branchInput" value="main" required />
+            </label>
+            <label class="field">Codice di accesso (token)
+              <input type="password" id="tokenInput" placeholder="github_pat_…" required />
+            </label>
+          </form>
+          <div class="row">
+            <button type="submit" form="connForm" class="btn btn-primary" id="connSaveBtn">Salva e collega</button>
+            <button type="button" class="btn" id="connForgetBtn">Dimentica il codice</button>
+          </div>
+        </div>
+        <p class="msg" id="connMsg" role="status" aria-live="polite" hidden></p>
+      </section>
+
+      <!-- Sezioni e schede -->
+      <main id="sectionsBox" class="stack" style="margin-top:0" aria-live="off"></main>
+
+      <!-- Foto -->
+      <section class="panel" id="photosPanel" hidden>
+        <details class="photos-panel">
+          <summary id="photosSummary">Foto nel progetto</summary>
+          <p class="hint">Le foto non più usate da nessuna parola si possono eliminare per fare ordine.</p>
+          <div class="thumbs" id="thumbs"></div>
+        </details>
+      </section>
+    </div>
+  </div>
+
+  <!-- Finestra: aggiungi / modifica parola -->
+  <dialog class="editor" id="wordDialog" aria-labelledby="wdTitle">
+    <form id="wordForm" novalidate>
+      <h2 id="wdTitle">Nuova parola</h2>
+      <div class="form-grid">
+        <label class="field">Sezione
+          <select id="wdSection"></select>
+        </label>
+        <label class="field"><span>Scritta grande <small>(lettera o sillaba)</small></span>
+          <input type="text" id="wdUnit" maxlength="16" placeholder="es. BA" />
+        </label>
+        <label class="field"><span>Parola <small>(pronunciata dalla voce)</small></span>
+          <input type="text" id="wdWord" maxlength="40" placeholder="es. BARCA" />
+        </label>
+      </div>
+      <div class="row">
+        <button type="button" class="btn btn-small" id="wdListen">🔊 Ascolta la pronuncia</button>
+      </div>
+
+      <div class="photo-edit" id="wdPhotoBox">
+        <img id="wdPhotoImg" alt="Foto della scheda" />
+        <div class="photo-edit-side">
+          <p id="wdPhotoInfo">Trascina qui una foto oppure sceglila.</p>
+          <div class="section-tools">
+            <button type="button" class="btn btn-small" id="wdPhotoChoose">Scegli foto</button>
+            <button type="button" class="btn btn-small" id="wdPhotoRemove">Togli la foto</button>
+          </div>
+        </div>
+      </div>
+      <input type="file" id="wdFile" accept="image/*" hidden />
+
+      <p class="msg" id="wdMsg" role="status" aria-live="polite" hidden></p>
+
+      <div class="row dialog-actions">
+        <div id="wdEditTools">
+          <button type="button" class="btn" id="wdToggle">Nascondi</button>
+          <button type="button" class="btn" id="wdDelete">Elimina</button>
+        </div>
+        <div>
+          <button type="button" class="btn" id="wdCancel">Annulla</button>
+          <button type="submit" class="btn btn-primary" id="wdSave">Salva</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Finestra: nuova sezione / rinomina -->
+  <dialog class="editor" id="sectionDialog" aria-labelledby="sdTitle">
+    <form id="sectionForm" novalidate>
+      <h2 id="sdTitle">Nuova sezione</h2>
+      <label class="field" style="margin-top:14px">Nome della sezione
+        <input type="text" id="sdName" maxlength="40" placeholder="es. LE SILLABE · CA" />
+      </label>
+      <p class="hint">Esempi: "LE SILLABE · CA", "ANIMALI", "PAROLE DI CASA".</p>
+      <p class="msg" id="sdMsg" role="status" aria-live="polite" hidden></p>
+      <div class="row dialog-actions">
+        <div></div>
+        <div>
+          <button type="button" class="btn" id="sdCancel">Annulla</button>
+          <button type="submit" class="btn btn-primary" id="sdSave">Crea sezione</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="config.js"></script>
+  <script src="comune.js"></script>
+  <script>
+  (function () {
+    'use strict';
+
+    const A = window.Alfabeto;
+    const SETTINGS_KEY = 'alfabeto_educatore_github_v1';
+    const CSV_PATH = 'parole.csv';
+    const IMG_DIR = 'img';
+    const MAX_SIDE = 800;
+    const ACCENTS = ['#f59e0b', '#f97316', '#0284c7', '#059669', '#4f46e5', '#0f766e'];
+
+    const $ = (id) => document.getElementById(id);
+    const state = {
+      settings: { owner: '', repo: '', branch: 'main', token: '' },
+      loaded: false,
+      connEditing: false,
+      rows: [],        // { sezione, sillaba, parola, immagine, attiva }
+      csvSha: null,    // versione di parole.csv su GitHub (null = non ancora creato)
+      images: [],      // { name, sha }
+      pending: [],     // sezioni nuove ancora senza parole (salvate con la prima parola)
+      busy: false,
+      editor: null,    // { mode: 'add'|'edit', index, photo, removePhoto }
+      sectionEditor: null // { mode: 'new'|'rename', oldName }
+    };
+
+    /* ================= Utilità ================= */
+
+    function showMsg(node, text, type) {
+      node.className = node.className.replace(/\bmsg-\w+\b/g, '').trim() + ' msg-' + (type || 'info');
+      node.textContent = text;
+      node.hidden = false;
+    }
+    const hideMsg = (node) => { node.hidden = true; };
+    const upper = (t) => String(t || '').trim().replace(/\s+/g, ' ').toLocaleUpperCase('it-IT');
+    const copyRows = () => state.rows.map(r => Object.assign({}, r));
+
+    function bytesToB64(bytes) {
+      let bin = '';
+      for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+      return btoa(bin);
+    }
+    const textToB64 = (text) => bytesToB64(new TextEncoder().encode(text));
+    function b64ToText(b64) {
+      const bin = atob(String(b64 || '').replace(/\s/g, ''));
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return new TextDecoder('utf-8').decode(bytes);
+    }
+
+    function rawUrl(name) {
+      const s = state.settings;
+      const img = state.images.find(i => i.name === name);
+      return 'https://raw.githubusercontent.com/' + encodeURIComponent(s.owner) + '/' + encodeURIComponent(s.repo) + '/' +
+        encodeURIComponent(s.branch) + '/' + IMG_DIR + '/' + encodeURIComponent(name) + (img ? '?v=' + img.sha.slice(0, 8) : '');
+    }
+
+    function imageSrc(row) {
+      if (!row.immagine) return A.fallbackSvg(row.sillaba, row.parola);
+      return A.isLocalImageName(row.immagine) ? rawUrl(row.immagine) : row.immagine;
+    }
+
+    /** Pulsante con conferma a due clic (niente confirm()). */
+    function makeTwoStep(button, label, confirmLabel, action) {
+      let armed = false, timer = null;
+      const reset = () => { armed = false; button.textContent = label; button.classList.remove('btn-danger'); };
+      button.textContent = label;
+      button.addEventListener('click', () => {
+        if (state.busy) return;
+        if (!armed) {
+          armed = true;
+          button.textContent = confirmLabel;
+          button.classList.add('btn-danger');
+          timer = setTimeout(reset, 4000);
+          return;
+        }
+        clearTimeout(timer);
+        reset();
+        action();
+      });
+      return reset;
+    }
+
+    function makeButton(text, title, onClick, extraClass) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'btn btn-small' + (extraClass ? ' ' + extraClass : '');
+      b.textContent = text;
+      if (title) { b.title = title; b.setAttribute('aria-label', title); }
+      if (onClick) b.addEventListener('click', (e) => { e.stopPropagation(); if (!state.busy) onClick(); });
+      return b;
+    }
+
+    /** Pronuncia di prova, con la stessa logica dell'app. */
+    function speakTest(word) {
+      if (!('speechSynthesis' in window) || !word) return;
+      try {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(word.toLocaleLowerCase('it-IT'));
+        u.lang = 'it-IT';
+        const voices = window.speechSynthesis.getVoices() || [];
+        const it = voices.filter(v => v.lang && v.lang.toLowerCase().replace('_', '-').startsWith('it'));
+        const voice = it.find(v => /natural|online/i.test(v.name)) || it.find(v => /google/i.test(v.name)) || it[0];
+        if (voice) u.voice = voice;
+        u.rate = 0.82;
+        window.speechSynthesis.speak(u);
+      } catch (e) { /* nessuna voce */ }
+    }
+
+    /* ================= Impostazioni ================= */
+
+    function guessFromLocation() {
+      const host = location.hostname || '';
+      if (!host.endsWith('.github.io')) return {};
+      const owner = host.split('.')[0];
+      const first = location.pathname.split('/').filter(Boolean)[0];
+      const repo = first && !/\.html?$/i.test(first) ? first : owner + '.github.io';
+      return { owner, repo };
+    }
+
+    function loadSettings() {
+      let saved = {};
+      try { saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') || {}; } catch (e) { saved = {}; }
+      state.settings = Object.assign({ owner: '', repo: '', branch: 'main', token: '' }, guessFromLocation(), saved);
+      $('ownerInput').value = state.settings.owner;
+      $('repoInput').value = state.settings.repo;
+      $('branchInput').value = state.settings.branch || 'main';
+      $('tokenInput').value = state.settings.token;
+    }
+
+    function saveSettings() {
+      state.settings = {
+        owner: $('ownerInput').value.trim(),
+        repo: $('repoInput').value.trim(),
+        branch: $('branchInput').value.trim() || 'main',
+        token: $('tokenInput').value.trim()
+      };
+      try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(state.settings)); return true; }
+      catch (e) { return false; }
+    }
+
+    const isConfigured = () => {
+      const s = state.settings;
+      return !!(s.owner && s.repo && s.branch && s.token);
+    };
+
+    /* ================= GitHub ================= */
+
+    function explainError(status) {
+      if (status === 401) return 'Codice di accesso non valido o scaduto.';
+      if (status === 403) return 'Il codice di accesso non ha il permesso di scrivere in questo progetto (serve "Contents: Read and write").';
+      if (status === 404) return 'Progetto non trovato: controlla utente e nome del progetto, e che il codice di accesso includa questo progetto.';
+      if (status === 409 || status === 422) return 'L’elenco è stato modificato nel frattempo (forse da un’altra finestra).';
+      return 'Errore di GitHub (codice ' + status + ').';
+    }
+
+    async function gh(path, options) {
+      const s = state.settings;
+      const url = 'https://api.github.com/repos/' + encodeURIComponent(s.owner) + '/' + encodeURIComponent(s.repo) + path;
+      let res;
+      try {
+        res = await fetch(url, Object.assign({
+          headers: {
+            'Accept': 'application/vnd.github+json',
+            'Authorization': 'Bearer ' + s.token,
+            'X-GitHub-Api-Version': '2022-11-28'
+          },
+          cache: 'no-store'
+        }, options || {}));
+      } catch (e) {
+        const err = new Error('Connessione a GitHub non riuscita. Controlla internet.');
+        err.status = 0;
+        throw err;
+      }
+      if (!res.ok) {
+        const err = new Error(explainError(res.status));
+        err.status = res.status;
+        throw err;
+      }
+      return res.status === 204 ? null : res.json();
+    }
+
+    const contentsPath = (path) => '/contents/' + path.split('/').map(encodeURIComponent).join('/');
+    const refQuery = () => '?ref=' + encodeURIComponent(state.settings.branch);
+
+    function putFile(path, base64, sha, message) {
+      const body = { message, content: base64, branch: state.settings.branch };
+      if (sha) body.sha = sha;
+      return gh(contentsPath(path), { method: 'PUT', body: JSON.stringify(body) });
+    }
+
+    function deleteFile(path, sha, message) {
+      return gh(contentsPath(path), { method: 'DELETE', body: JSON.stringify({ message, sha, branch: state.settings.branch }) });
+    }
+
+    async function fetchImages() {
+      try {
+        const list = await gh(contentsPath(IMG_DIR) + refQuery());
+        state.images = (Array.isArray(list) ? list : [])
+          .filter(f => f.type === 'file' && /\.(jpe?g|png|webp|gif|svg)$/i.test(f.name))
+          .map(f => ({ name: f.name, sha: f.sha }))
+          .sort((a, b) => a.name.localeCompare(b.name, 'it'));
+      } catch (e) {
+        if (e.status === 404) { state.images = []; return; }
+        throw e;
+      }
+    }
+
+    async function fetchRows() {
+      try {
+        const file = await gh(contentsPath(CSV_PATH) + refQuery());
+        state.csvSha = file.sha;
+        state.rows = A.rowsToCards(A.parseCsv(b64ToText(file.content)))
+          .map(c => ({ sezione: c.sezione, sillaba: c.sillaba, parola: c.parola, immagine: c.immagine, attiva: c.attiva }));
+      } catch (e) {
+        if (e.status === 404) { state.csvSha = null; state.rows = []; return; }
+        throw e;
+      }
+    }
+
+    async function loadAll() {
+      await gh('');
+      await Promise.all([fetchRows(), fetchImages()]);
+      state.loaded = true;
+      prunePending();
+    }
+
+    function groupContiguous(rows) {
+      const order = [];
+      const map = new Map();
+      rows.forEach(r => {
+        if (!map.has(r.sezione)) { map.set(r.sezione, []); order.push(r.sezione); }
+        map.get(r.sezione).push(r);
+      });
+      return order.flatMap(s => map.get(s));
+    }
+
+    async function saveRows(newRows, message) {
+      const rows = groupContiguous(newRows);
+      try {
+        const res = await putFile(CSV_PATH, textToB64(A.serializeCsv(rows)), state.csvSha, message);
+        state.csvSha = res && res.content ? res.content.sha : state.csvSha;
+        state.rows = rows;
+        prunePending();
+      } catch (e) {
+        if (e.status === 409 || e.status === 422) {
+          await fetchRows();
+          throw new Error('L’elenco era stato modificato altrove: l’ho ricaricato. Ripeti l’ultima operazione.');
+        }
+        throw e;
+      }
+    }
+
+    function prunePending() {
+      const saved = new Set(state.rows.map(r => r.sezione));
+      state.pending = state.pending.filter(n => !saved.has(n));
+    }
+
+    /**
+     * Esegue un'operazione alla volta. Mostra l'avanzamento nella finestra aperta (se c'è) o in alto.
+     * Se riesce, chiude la finestra.
+     */
+    async function run(label, fn, successText, dialog) {
+      if (state.busy) return false;
+      if (!state.loaded) { showMsg($('globalMsg'), 'Prima completa il collegamento a GitHub.', 'warning'); return false; }
+      const msgNode = dialog ? dialog.querySelector('.msg') : $('globalMsg');
+      state.busy = true;
+      document.querySelectorAll('button').forEach(b => { b.disabled = true; });
+      showMsg(msgNode, label + '…', 'info');
+      try {
+        const result = await fn();
+        if (dialog && dialog.open) dialog.close();
+        showMsg($('globalMsg'), (typeof result === 'string' ? result : successText) + ' Il ragazzo lo vedrà entro 1–2 minuti.', 'info');
+        return true;
+      } catch (e) {
+        showMsg(msgNode, e.message || 'Operazione non riuscita.', 'error');
+        return false;
+      } finally {
+        state.busy = false;
+        document.querySelectorAll('button').forEach(b => { b.disabled = false; });
+        renderAll();
+      }
+    }
+
+    /* ================= Foto ================= */
+
+    function loadImageElement(file) {
+      return new Promise((resolve, reject) => {
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+        img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Impossibile leggere questa immagine.')); };
+        img.src = url;
+      });
+    }
+    const canvasToBlob = (canvas, q) => new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', q));
+    const blobToDataUrl = (blob) => new Promise((resolve, reject) => {
+      const r = new FileReader();
+      r.onload = () => resolve(r.result);
+      r.onerror = () => reject(new Error('Impossibile preparare la foto.'));
+      r.readAsDataURL(blob);
+    });
+
+    async function preparePhoto(file) {
+      if (!file || !file.type || !file.type.startsWith('image/')) {
+        throw new Error('Il file scelto non è un’immagine (usa JPG, PNG o WebP).');
+      }
+      const img = await loadImageElement(file);
+      const scale = Math.min(1, MAX_SIDE / Math.max(img.naturalWidth, img.naturalHeight));
+      const w = Math.max(1, Math.round(img.naturalWidth * scale));
+      const h = Math.max(1, Math.round(img.naturalHeight * scale));
+      const canvas = document.createElement('canvas');
+      canvas.width = w; canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, w, h);
+      ctx.drawImage(img, 0, 0, w, h);
+      let blob = await canvasToBlob(canvas, 0.85);
+      if (blob && blob.size > 400 * 1024) blob = await canvasToBlob(canvas, 0.72);
+      if (!blob) throw new Error('Impossibile preparare la foto.');
+      const dataUrl = await blobToDataUrl(blob);
+      return { dataUrl, base64: dataUrl.split(',')[1], width: w, height: h, size: blob.size };
+    }
+
+    function uniqueImageName(word) {
+      const base = A.slugify(word, '') || 'foto';
+      const taken = new Set(state.images.map(i => i.name.toLowerCase()));
+      let name = base + '.jpg';
+      for (let n = 2; taken.has(name); n++) name = base + '-' + n + '.jpg';
+      return name;
+    }
+
+    async function uploadPhoto(photo, word) {
+      const name = uniqueImageName(word);
+      const res = await putFile(IMG_DIR + '/' + name, photo.base64, null, 'Aggiunta foto ' + name);
+      state.images.push({ name, sha: res && res.content ? res.content.sha : String(Date.now()) });
+      state.images.sort((a, b) => a.name.localeCompare(b.name, 'it'));
+      return name;
+    }
+
+    async function deletePhotoIfUnused(name) {
+      if (!A.isLocalImageName(name)) return;
+      if (state.rows.some(r => r.immagine === name)) return;
+      const img = state.images.find(i => i.name === name);
+      if (!img) return;
+      try {
+        await deleteFile(IMG_DIR + '/' + name, img.sha, 'Eliminata foto ' + name);
+        state.images = state.images.filter(i => i.name !== name);
+      } catch (e) { /* resta tra le foto non usate */ }
+    }
+
+    /* ================= Sezioni ================= */
+
+    function savedSectionNames() {
+      return Array.from(new Set(state.rows.map(r => r.sezione)));
+    }
+    function allSectionNames() {
+      const saved = savedSectionNames();
+      return saved.concat(state.pending.filter(n => !saved.includes(n)));
+    }
+
+    /** Sillaba proposta per una nuova parola: la più usata nella sezione, o quella nel nome ("… · CA"). */
+    function suggestedUnit(section) {
+      const counts = {};
+      state.rows.filter(r => r.sezione === section).forEach(r => { counts[r.sillaba] = (counts[r.sillaba] || 0) + 1; });
+      const best = Object.keys(counts).sort((a, b) => counts[b] - counts[a])[0];
+      if (best && counts[best] > 1) return best;
+      const m = section.match(/[·:\-]\s*([A-ZÀ-ÖØ-Ý]{1,4})\s*$/);
+      return m ? m[1] : (best || '');
+    }
+
+    function openSectionDialog(mode, oldName) {
+      state.sectionEditor = { mode, oldName: oldName || null };
+      $('sdTitle').textContent = mode === 'new' ? 'Nuova sezione' : 'Rinomina sezione';
+      $('sdSave').textContent = mode === 'new' ? 'Crea sezione' : 'Salva nome';
+      $('sdName').value = oldName || '';
+      hideMsg($('sdMsg'));
+      $('sectionDialog').showModal();
+      $('sdName').focus();
+    }
+
+    async function handleSectionSubmit(event) {
+      event.preventDefault();
+      const ed = state.sectionEditor;
+      if (!ed || state.busy) return;
+      const name = upper($('sdName').value);
+      const msg = $('sdMsg');
+      if (!name) { showMsg(msg, 'Scrivi il nome della sezione.', 'error'); return; }
+      if (allSectionNames().some(n => n === name && n !== ed.oldName)) {
+        showMsg(msg, 'Esiste già una sezione con questo nome.', 'error');
+        return;
+      }
+
+      if (ed.mode === 'new') {
+        state.pending.push(name);
+        $('sectionDialog').close();
+        renderAll();
+        showMsg($('globalMsg'), 'Sezione "' + name + '" creata: aggiungi la prima parola per salvarla.', 'info');
+        openWordDialog('add', null, name);
+        return;
+      }
+
+      if (name === ed.oldName) { $('sectionDialog').close(); return; }
+      if (state.pending.includes(ed.oldName)) {
+        state.pending = state.pending.map(n => (n === ed.oldName ? name : n));
+        $('sectionDialog').close();
+        renderAll();
+        return;
+      }
+      const rows = copyRows().map(r => (r.sezione === ed.oldName ? Object.assign(r, { sezione: name }) : r));
+      await run('Cambio nome della sezione', () => saveRows(rows, 'Rinominata sezione ' + ed.oldName + ' in ' + name),
+        'Sezione rinominata in "' + name + '".', $('sectionDialog'));
+    }
+
+    function moveSection(name, direction) {
+      const groups = A.groupSections(copyRows());
+      const i = groups.findIndex(g => g.nome === name);
+      const j = i + direction;
+      if (i < 0 || j < 0 || j >= groups.length) return;
+      [groups[i], groups[j]] = [groups[j], groups[i]];
+      run('Spostamento della sezione', () => saveRows(groups.flatMap(g => g.schede), 'Spostata sezione ' + name),
+        'Ordine delle sezioni aggiornato.');
+    }
+
+    function toggleSection(name) {
+      const rows = copyRows();
+      const anyVisible = rows.some(r => r.sezione === name && r.attiva);
+      rows.forEach(r => { if (r.sezione === name) r.attiva = !anyVisible; });
+      run(anyVisible ? 'Nascondo la sezione' : 'Mostro la sezione',
+        () => saveRows(rows, (anyVisible ? 'Nascosta sezione ' : 'Mostrata sezione ') + name),
+        anyVisible ? 'Sezione "' + name + '" nascosta.' : 'Sezione "' + name + '" di nuovo visibile.');
+    }
+
+    function deleteSection(name) {
+      if (state.pending.includes(name)) {
+        state.pending = state.pending.filter(n => n !== name);
+        renderAll();
+        return;
+      }
+      const removed = state.rows.filter(r => r.sezione === name);
+      const rows = state.rows.filter(r => r.sezione !== name);
+      run('Eliminazione della sezione', async () => {
+        await saveRows(rows, 'Eliminata sezione ' + name);
+        for (const r of removed) await deletePhotoIfUnused(r.immagine);
+      }, 'Sezione "' + name + '" eliminata.');
+    }
+
+    /* ================= Parole ================= */
+
+    function insertInSection(rows, row) {
+      let pos = -1;
+      rows.forEach((r, i) => { if (r.sezione === row.sezione) pos = i; });
+      if (pos >= 0) rows.splice(pos + 1, 0, row); else rows.push(row);
+      return rows;
+    }
+
+    function moveWord(index, direction) {
+      const rows = copyRows();
+      const sez = rows[index].sezione;
+      let j = index + direction;
+      while (j >= 0 && j < rows.length && rows[j].sezione !== sez) j += direction;
+      if (j < 0 || j >= rows.length) return;
+      const word = rows[index].parola;
+      [rows[index], rows[j]] = [rows[j], rows[index]];
+      run('Spostamento di "' + word + '"', () => saveRows(rows, 'Spostata parola ' + word), 'Ordine aggiornato.');
+    }
+
+    let resetDeleteButton = () => {};
+
+    function openWordDialog(mode, index, section) {
+      const row = mode === 'edit' ? state.rows[index] : null;
+      state.editor = { mode, index, photo: null, removePhoto: false };
+
+      const sel = $('wdSection');
+      sel.innerHTML = '';
+      allSectionNames().forEach(n => {
+        const o = document.createElement('option');
+        o.value = n; o.textContent = n;
+        sel.appendChild(o);
+      });
+      sel.value = row ? row.sezione : section;
+
+      $('wdTitle').textContent = row ? 'Modifica "' + row.parola + '"' : 'Nuova parola in "' + section + '"';
+      $('wdUnit').value = row ? (row.sillaba === row.parola ? '' : row.sillaba) : suggestedUnit(section);
+      $('wdWord').value = row ? row.parola : '';
+      $('wdEditTools').style.visibility = row ? 'visible' : 'hidden';
+      $('wdToggle').textContent = row && !row.attiva ? 'Mostra al ragazzo' : 'Nascondi al ragazzo';
+      $('wdSave').textContent = row ? 'Salva modifiche' : 'Aggiungi parola';
+      resetDeleteButton();
+      hideMsg($('wdMsg'));
+      updateEditorPhoto();
+      $('wordDialog').showModal();
+      (row ? $('wdWord') : ($('wdUnit').value ? $('wdWord') : $('wdUnit'))).focus();
+    }
+
+    function currentEditorRow() {
+      const ed = state.editor;
+      return ed && ed.mode === 'edit' ? state.rows[ed.index] : null;
+    }
+
+    function updateEditorPhoto() {
+      const ed = state.editor;
+      if (!ed) return;
+      const row = currentEditorRow();
+      const unit = upper($('wdUnit').value) || upper($('wdWord').value) || '?';
+      const word = upper($('wdWord').value) || '…';
+      const img = $('wdPhotoImg');
+      const fallback = A.fallbackSvg(unit, word);
+      img.onerror = () => { img.onerror = null; img.src = fallback; };
+
+      if (ed.photo) {
+        img.src = ed.photo.dataUrl;
+        $('wdPhotoInfo').textContent = 'Nuova foto pronta (' + ed.photo.width + ' × ' + ed.photo.height + ' px, ' +
+          Math.round(ed.photo.size / 1024) + ' KB). Verrà caricata quando salvi.';
+        $('wdPhotoRemove').hidden = false;
+      } else if (row && row.immagine && !ed.removePhoto) {
+        img.src = imageSrc(row);
+        $('wdPhotoInfo').textContent = 'Foto attuale: ' + row.immagine + '. Trascina qui un’altra foto per cambiarla.';
+        $('wdPhotoRemove').hidden = false;
+      } else {
+        img.src = fallback;
+        $('wdPhotoInfo').textContent = 'Nessuna foto: il ragazzo vedrà la scheda con la scritta. Trascina qui una foto oppure sceglila.';
+        $('wdPhotoRemove').hidden = true;
+      }
+    }
+
+    async function handleEditorPhoto(file) {
+      if (!file || !state.editor) return;
+      showMsg($('wdMsg'), 'Preparazione della foto…', 'info');
+      try {
+        state.editor.photo = await preparePhoto(file);
+        state.editor.removePhoto = false;
+        hideMsg($('wdMsg'));
+      } catch (e) {
+        showMsg($('wdMsg'), e.message, 'error');
+      }
+      $('wdFile').value = '';
+      updateEditorPhoto();
+    }
+
+    async function handleWordSubmit(event) {
+      event.preventDefault();
+      const ed = state.editor;
+      if (!ed || state.busy) return;
+      const msg = $('wdMsg');
+      const sezione = $('wdSection').value;
+      const parola = upper($('wdWord').value);
+      const sillaba = upper($('wdUnit').value) || parola;
+
+      if (!parola) { showMsg(msg, 'Scrivi la parola da pronunciare.', 'error'); $('wdWord').focus(); return; }
+      if (state.rows.some((r, i) => i !== ed.index && r.sezione === sezione && r.parola === parola)) {
+        showMsg(msg, '"' + parola + '" è già presente in questa sezione.', 'error');
+        return;
+      }
+
+      const isEdit = ed.mode === 'edit';
+      await run(isEdit ? 'Salvataggio delle modifiche' : 'Aggiunta di "' + parola + '"', async () => {
+        const old = isEdit ? state.rows[ed.index] : null;
+        let immagine = old ? old.immagine : '';
+        if (ed.photo) immagine = await uploadPhoto(ed.photo, parola);
+        else if (ed.removePhoto) immagine = '';
+
+        let rows = copyRows();
+        const updated = { sezione, sillaba, parola, immagine, attiva: old ? old.attiva : true };
+        if (!isEdit) {
+          rows = insertInSection(rows, updated);
+        } else if (old.sezione !== sezione) {
+          rows.splice(ed.index, 1);
+          rows = insertInSection(rows, updated);
+        } else {
+          rows[ed.index] = updated;
+        }
+        await saveRows(rows, (isEdit ? 'Modificata parola ' : 'Aggiunta parola ') + parola);
+        if (old && old.immagine && old.immagine !== immagine) await deletePhotoIfUnused(old.immagine);
+      }, isEdit ? 'Modifiche a "' + parola + '" salvate.' : 'Parola "' + parola + '" aggiunta.', $('wordDialog'));
+    }
+
+    function toggleFromEditor() {
+      const ed = state.editor;
+      const row = currentEditorRow();
+      if (!row) return;
+      const rows = copyRows();
+      rows[ed.index].attiva = !row.attiva;
+      run(row.attiva ? 'Nascondo "' + row.parola + '"' : 'Mostro "' + row.parola + '"',
+        () => saveRows(rows, (row.attiva ? 'Nascosta ' : 'Mostrata ') + row.parola),
+        row.attiva ? '"' + row.parola + '" è nascosta.' : '"' + row.parola + '" ora è visibile.', $('wordDialog'));
+    }
+
+    function deleteFromEditor() {
+      const ed = state.editor;
+      const row = currentEditorRow();
+      if (!row) return;
+      const rows = state.rows.filter((_, i) => i !== ed.index);
+      run('Eliminazione di "' + row.parola + '"', async () => {
+        await saveRows(rows, 'Eliminata parola ' + row.parola);
+        await deletePhotoIfUnused(row.immagine);
+      }, 'Parola "' + row.parola + '" eliminata.', $('wordDialog'));
+    }
+
+    function deleteUnusedPhoto(name) {
+      run('Eliminazione della foto', async () => {
+        const img = state.images.find(i => i.name === name);
+        if (!img) return 'Foto già eliminata.';
+        await deleteFile(IMG_DIR + '/' + name, img.sha, 'Eliminata foto ' + name);
+        state.images = state.images.filter(i => i.name !== name);
+        return 'Foto "' + name + '" eliminata.';
+      }, '');
+    }
+
+    /* ================= Disegno ================= */
+
+    function renderConn() {
+      const compact = state.loaded && !state.connEditing;
+      $('connCompact').hidden = !compact;
+      $('connFull').hidden = compact;
+      if (compact) {
+        $('connCompactText').textContent = 'Collegato al progetto ' + state.settings.owner + '/' + state.settings.repo;
+      }
+    }
+
+    function renderCard(r, ri, count) {
+      const imageNames = new Set(state.images.map(i => i.name));
+      const card = document.createElement('div');
+      card.className = 'edit-card' + (r.attiva ? '' : ' is-hidden');
+      card.style.setProperty('--card-accent', ACCENTS[ri % ACCENTS.length]);
+
+      const main = document.createElement('button');
+      main.type = 'button';
+      main.className = 'edit-card-main';
+      main.setAttribute('aria-label', 'Modifica ' + r.parola);
+      main.addEventListener('click', () => { if (!state.busy) openWordDialog('edit', r.index); });
+
+      const unit = document.createElement('span');
+      unit.className = 'edit-card-unit';
+      unit.textContent = r.sillaba;
+
+      const photo = document.createElement('span');
+      photo.className = 'card-photo';
+      const img = document.createElement('img');
+      img.alt = '';
+      img.loading = 'lazy';
+      const fallback = A.fallbackSvg(r.sillaba, r.parola);
+      img.src = imageSrc(r);
+      img.addEventListener('error', () => { img.src = fallback; }, { once: true });
+      photo.appendChild(img);
+
+      const word = document.createElement('span');
+      word.className = 'edit-card-word';
+      word.textContent = r.parola;
+
+      const badges = document.createElement('span');
+      badges.className = 'edit-card-badges';
+      if (!r.attiva) badges.insertAdjacentHTML('beforeend', '<span class="badge badge-hidden">nascosta</span>');
+      if (!r.immagine) badges.insertAdjacentHTML('beforeend', '<span class="badge badge-unused">senza foto</span>');
+      else if (A.isLocalImageName(r.immagine) && !imageNames.has(r.immagine)) {
+        badges.insertAdjacentHTML('beforeend', '<span class="badge badge-missing">foto mancante</span>');
+      }
+
+      main.append(unit, photo, word, badges);
+
+      const tools = document.createElement('div');
+      tools.className = 'edit-card-tools';
+      const prev = makeButton('←', 'Sposta ' + r.parola + ' prima', () => moveWord(r.index, -1), 'icon-btn');
+      const next = makeButton('→', 'Sposta ' + r.parola + ' dopo', () => moveWord(r.index, 1), 'icon-btn');
+      prev.disabled = ri === 0;
+      next.disabled = ri === count - 1;
+      const edit = makeButton('Modifica', null, () => openWordDialog('edit', r.index));
+      tools.append(prev, edit, next);
+
+      card.append(main, tools);
+      return card;
+    }
+
+    function renderSections() {
+      const box = $('sectionsBox');
+      box.innerHTML = '';
+      if (!state.loaded) {
+        box.innerHTML = '<p class="msg msg-info">Completa il collegamento a GitHub per vedere e modificare le parole.</p>';
+        return;
+      }
+
+      const groups = A.groupSections(state.rows.map((r, i) => Object.assign({ index: i }, r)));
+      const savedCount = groups.length;
+      state.pending.forEach(n => { if (!groups.some(g => g.nome === n)) groups.push({ nome: n, schede: [], pending: true }); });
+
+      groups.forEach((group, gi) => {
+        const sec = document.createElement('section');
+        sec.className = 'panel section-block';
+        sec.setAttribute('aria-label', 'Sezione ' + group.nome);
+
+        const head = document.createElement('div');
+        head.className = 'section-head';
+        const titleWrap = document.createElement('div');
+        titleWrap.className = 'section-title-wrap';
+        const h2 = document.createElement('h2');
+        h2.textContent = group.nome;
+        const meta = document.createElement('span');
+        meta.className = 'section-meta';
+        const visible = group.schede.filter(r => r.attiva).length;
+        meta.textContent = group.pending ? 'nuova, ancora vuota'
+          : visible + (visible === 1 ? ' parola visibile' : ' parole visibili') +
+            (visible < group.schede.length ? ' su ' + group.schede.length : '');
+        titleWrap.append(h2, meta);
+
+        const tools = document.createElement('div');
+        tools.className = 'section-tools';
+        tools.appendChild(makeButton('Rinomina', 'Rinomina la sezione ' + group.nome, () => openSectionDialog('rename', group.nome)));
+        if (!group.pending) {
+          const up = makeButton('↑', 'Sposta la sezione ' + group.nome + ' più in alto', () => moveSection(group.nome, -1), 'icon-btn');
+          const down = makeButton('↓', 'Sposta la sezione ' + group.nome + ' più in basso', () => moveSection(group.nome, 1), 'icon-btn');
+          up.disabled = gi === 0;
+          down.disabled = gi >= savedCount - 1;
+          const anyVisible = visible > 0;
+          tools.append(up, down,
+            makeButton(anyVisible ? 'Nascondi sezione' : 'Mostra sezione',
+              (anyVisible ? 'Nascondi al ragazzo la sezione ' : 'Mostra al ragazzo la sezione ') + group.nome,
+              () => toggleSection(group.nome)));
+        }
+        const del = makeButton('Elimina sezione', 'Elimina la sezione ' + group.nome);
+        makeTwoStep(del, 'Elimina sezione',
+          group.schede.length ? 'Conferma: elimina ' + group.schede.length + (group.schede.length === 1 ? ' parola' : ' parole') : 'Conferma',
+          () => deleteSection(group.nome));
+        tools.appendChild(del);
+        head.append(titleWrap, tools);
+        sec.appendChild(head);
+
+        if (group.pending) {
+          const note = document.createElement('p');
+          note.className = 'pending-note';
+          note.textContent = 'La sezione verrà salvata quando aggiungi la prima parola.';
+          sec.appendChild(note);
+        }
+
+        const grid = document.createElement('div');
+        grid.className = 'edit-grid';
+        group.schede.forEach((r, ri) => grid.appendChild(renderCard(r, ri, group.schede.length)));
+
+        const add = document.createElement('button');
+        add.type = 'button';
+        add.className = 'add-tile';
+        add.setAttribute('aria-label', 'Aggiungi una parola nella sezione ' + group.nome);
+        add.innerHTML = '<span class="plus" aria-hidden="true">+</span><span>Aggiungi parola</span>';
+        add.addEventListener('click', () => { if (!state.busy) openWordDialog('add', null, group.nome); });
+        grid.appendChild(add);
+
+        sec.appendChild(grid);
+        box.appendChild(sec);
+      });
+
+      const newSec = document.createElement('button');
+      newSec.type = 'button';
+      newSec.className = 'btn new-section-btn';
+      newSec.textContent = '+ Nuova sezione';
+      newSec.addEventListener('click', () => { if (!state.busy) openSectionDialog('new'); });
+      box.appendChild(newSec);
+    }
+
+    function renderThumbs() {
+      $('photosPanel').hidden = !state.loaded;
+      const box = $('thumbs');
+      box.innerHTML = '';
+      if (!state.loaded) return;
+      const unused = state.images.filter(f => !state.rows.some(r => r.immagine === f.name)).length;
+      $('photosSummary').textContent = 'Foto nel progetto (' + state.images.length + ')' + (unused ? ' · ' + unused + ' non usate' : '');
+      if (!state.images.length) { box.innerHTML = '<p class="hint">Nessuna foto nel progetto per ora.</p>'; return; }
+
+      state.images.forEach(file => {
+        const users = state.rows.filter(r => r.immagine === file.name).map(r => r.parola);
+        const item = document.createElement('div');
+        item.className = 'thumb';
+        const img = document.createElement('img');
+        img.loading = 'lazy';
+        img.alt = file.name;
+        img.src = rawUrl(file.name);
+        const name = document.createElement('span');
+        name.className = 'thumb-name';
+        name.textContent = file.name;
+        const info = document.createElement('span');
+        info.className = 'hint';
+        info.style.margin = '0';
+        if (users.length) info.textContent = 'Usata da: ' + users.join(', ');
+        else info.innerHTML = '<span class="badge badge-unused" style="margin-left:0">non usata</span>';
+        item.append(img, name, info);
+        if (!users.length) {
+          const actions = document.createElement('div');
+          actions.className = 'thumb-actions';
+          const del = makeButton('Elimina', 'Elimina la foto ' + file.name);
+          makeTwoStep(del, 'Elimina', 'Conferma', () => deleteUnusedPhoto(file.name));
+          actions.appendChild(del);
+          item.appendChild(actions);
+        }
+        box.appendChild(item);
+      });
+    }
+
+    function renderAll() {
+      renderConn();
+      renderSections();
+      renderThumbs();
+    }
+
+    /* ================= Collegamento ================= */
+
+    async function connect(event) {
+      if (event) event.preventDefault();
+      if (state.busy) return;
+      const stored = saveSettings();
+      const msg = $('connMsg');
+      if (!isConfigured()) { showMsg(msg, 'Compila tutti e quattro i campi.', 'error'); return; }
+      showMsg(msg, 'Collegamento in corso…', 'info');
+      state.loaded = false;
+      try {
+        await loadAll();
+        state.connEditing = false;
+        if (stored) hideMsg(msg);
+        else showMsg(msg, 'Il browser non permette di salvare le impostazioni: andranno reinserite la prossima volta.', 'warning');
+      } catch (e) {
+        state.loaded = false;
+        showMsg(msg, e.message, 'error');
+      }
+      renderAll();
+    }
+
+    function forgetToken() {
+      $('tokenInput').value = '';
+      saveSettings();
+      state.loaded = false;
+      state.connEditing = false;
+      hideMsg($('globalMsg'));
+      renderAll();
+      showMsg($('connMsg'), 'Codice di accesso rimosso da questo browser.', 'info');
+    }
+
+    /* ================= Avvio ================= */
+
+    function init() {
+      loadSettings();
+
+      $('connForm').addEventListener('submit', connect);
+      $('connForgetBtn').addEventListener('click', forgetToken);
+      $('connForgetCompactBtn').addEventListener('click', forgetToken);
+      $('connEditBtn').addEventListener('click', () => { state.connEditing = true; renderConn(); $('tokenInput').focus(); });
+
+      // Finestra parola
+      $('wordForm').addEventListener('submit', handleWordSubmit);
+      $('wdCancel').addEventListener('click', () => { if (!state.busy) $('wordDialog').close(); });
+      $('wordDialog').addEventListener('cancel', (e) => { if (state.busy) e.preventDefault(); });
+      $('wdListen').addEventListener('click', () => speakTest(upper($('wdWord').value)));
+      $('wdUnit').addEventListener('input', updateEditorPhoto);
+      $('wdWord').addEventListener('input', updateEditorPhoto);
+      $('wdPhotoChoose').addEventListener('click', () => $('wdFile').click());
+      $('wdFile').addEventListener('change', () => handleEditorPhoto($('wdFile').files && $('wdFile').files[0]));
+      $('wdPhotoRemove').addEventListener('click', () => {
+        if (!state.editor) return;
+        state.editor.photo = null;
+        state.editor.removePhoto = true;
+        updateEditorPhoto();
+      });
+      $('wdToggle').addEventListener('click', toggleFromEditor);
+      resetDeleteButton = makeTwoStep($('wdDelete'), 'Elimina', 'Conferma eliminazione', deleteFromEditor);
+
+      const box = $('wdPhotoBox');
+      box.addEventListener('dragover', (e) => { e.preventDefault(); box.classList.add('is-over'); });
+      box.addEventListener('dragleave', () => box.classList.remove('is-over'));
+      box.addEventListener('drop', (e) => {
+        e.preventDefault();
+        box.classList.remove('is-over');
+        const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (f) handleEditorPhoto(f);
+      });
+
+      // Finestra sezione
+      $('sectionForm').addEventListener('submit', handleSectionSubmit);
+      $('sdCancel').addEventListener('click', () => { if (!state.busy) $('sectionDialog').close(); });
+      $('sectionDialog').addEventListener('cancel', (e) => { if (state.busy) e.preventDefault(); });
+
+      // Il trascinamento di una foto fuori dalle aree previste non deve aprirla nel browser.
+      window.addEventListener('dragover', (e) => e.preventDefault());
+      window.addEventListener('drop', (e) => e.preventDefault());
+
+      renderAll();
+      if (isConfigured()) connect();
+    }
+
+    init();
+  })();
+  </script>
+</body>
+</html>
